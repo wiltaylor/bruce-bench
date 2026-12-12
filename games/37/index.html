@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>NES player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #screen { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #nes { position: relative; aspect-ratio: 256 / 240; width: min(100%, calc((100dvh - var(--pad-h)) * 256 / 240)); max-height: 100%; }
+  #nes canvas { display: block; width: 100% !important; height: 100% !important; image-rendering: pixelated; background: #000; }
+  #status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: #eee; background: #000c; }
+  #status[hidden] { display: none; }
+  #help { flex: none; text-align: center; padding: 6px; color: #999; font-size: 12px; }
+  #help kbd { background: #333; border-radius: 3px; padding: 0 4px; color: #eee; }
+  #pad { flex: none; display: none; height: var(--pad-h); padding: 0 12px env(safe-area-inset-bottom); box-sizing: border-box; align-items: center; justify-content: space-between; }
+  :root { --pad-h: 32px; }
+  body.touch { --pad-h: 220px; }
+  body.touch #pad { display: flex; }
+  body.touch #help { display: none; }
+  #dpad { position: relative; width: min(140px, 36vw); aspect-ratio: 1; flex: none; }
+  #dpad div { position: absolute; background: #3a3a3a; border: 1px solid #555; border-radius: 8px; box-sizing: border-box; }
+  #dpad .h { left: 0; top: 33%; width: 100%; height: 34%; }
+  #dpad .v { left: 33%; top: 0; width: 34%; height: 100%; }
+  #dpad.u .v { background: linear-gradient(to bottom, #777 30%, #3a3a3a 30%); } #dpad.d .v { background: linear-gradient(to top, #777 30%, #3a3a3a 30%); }
+  #dpad.l .h { background: linear-gradient(to right, #777 30%, #3a3a3a 30%); } #dpad.r .h { background: linear-gradient(to left, #777 30%, #3a3a3a 30%); }
+  #dpad.u.d .v, #dpad.l.r .h { background: #777; }
+  #mid { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  #ab { position: relative; width: min(140px, 36vw); aspect-ratio: 1.15; flex: none; }
+  .btn { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 50%; width: 46%; aspect-ratio: 1; background: #a33; color: #fff; font-weight: 700; font-size: 18px; border: 2px solid #c55; box-sizing: border-box; }
+  .btn.on, .small.on { filter: brightness(1.5); }
+  #b { left: 0; bottom: 4%; } #a { right: 0; top: 4%; }
+  .small { padding: 6px 10px; border-radius: 14px; background: #3a3a3a; border: 1px solid #555; color: #ddd; font-size: 11px; letter-spacing: 1px; }
+  @media (orientation: portrait) {
+    body.touch #screen { align-items: flex-start; padding-top: env(safe-area-inset-top); }
+  }
+  @media (orientation: landscape) {
+    body.touch { --pad-h: 0px; }
+    body.touch #pad { position: fixed; inset: 0; height: auto; pointer-events: none; padding: 0 max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); align-items: flex-end; }
+    body.touch #pad > * { pointer-events: auto; }
+    body.touch #nes { width: min(100%, calc(100dvh * 256 / 240)); }
+    body.touch #dpad, body.touch #ab { opacity: 0.75; }
+    body.touch #mid { position: fixed; top: 12px; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); flex-direction: row; justify-content: space-between; pointer-events: none; }
+    body.touch #mid > * { pointer-events: auto; }
+  }
+</style>
+</head>
+<body>
+<div id="screen"><div id="nes"><div id="status">Loading the ROM...</div></div></div>
+<div id="help">Arrows: move, <kbd>X</kbd>/<kbd>Space</kbd>: A, <kbd>Z</kbd>: B, <kbd>Enter</kbd>: Start, <kbd>Shift</kbd>: Select. A gamepad works too.</div>
+<div id="pad">
+  <div id="dpad"><div class="h"></div><div class="v"></div></div>
+  <div id="mid"><div class="small" data-btn="SELECT">SELECT</div><div class="small" data-btn="START">START</div></div>
+  <div id="ab"><div class="btn" id="b" data-btn="B">B</div><div class="btn" id="a" data-btn="A">A</div></div>
+</div>
+<script src="jsnes.min.js"></script>
+<script>
+"use strict";
+// A player for one NES ROM: the file next to this page (bruce.nes), or the one that ?rom= names.
+const ROM = new URLSearchParams(location.search).get("rom") || "bruce.nes";
+const C = jsnes.Controller;
+const status = document.getElementById("status");
+const say = (text) => { status.textContent = text; status.hidden = !text; };
+const browser = new jsnes.Browser({
+  container: document.getElementById("nes"),
+  onError: (e) => { say("The game stopped with an error: " + (e && e.message || e)); console.error(e); },
+});
+// More keys than the defaults of JSNES: Space for A, Shift for Select. Not saved: the page may have no storage.
+browser.keyboard.keys[32] = [1, C.BUTTON_A, "Space"];
+browser.keyboard.keys[16] = [1, C.BUTTON_SELECT, "Shift"];
+window.player = { browser, loaded: false, rom: ROM };
+
+fetch(ROM).then((r) => {
+  if (!r.ok) throw new Error(`no ROM at ${ROM} (HTTP ${r.status})`);
+  return r.arrayBuffer();
+}).then((data) => {
+  const bytes = new Uint8Array(data);
+  if (bytes.length < 16 || bytes[0] !== 0x4e || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1a) throw new Error(`${ROM} is not an iNES file`);
+  browser.loadROM(bytes);
+  fixTiming();
+  window.player.loaded = true;
+  say("");
+}).catch((e) => { say("The ROM could not be loaded: " + e.message); console.error(e); });
+
+// Two faults of jsnes.Browser (3.1.0) when sound plays (https, after the first key or touch):
+// 1. The NES makes samples at the rate of the audio device when the page starts (44.1 kHz, as there is no device yet),
+//    but most devices play 48 kHz. The sound buffer runs dry, and each time the emulator makes extra frames.
+// 2. Each extra frame moves the clock of the frame timer forward, so it runs ahead of real time, and the timer stops
+//    drawing: the game and its sound go on behind a picture that does not change.
+// So: make the samples at the rate of the device, and draw the newest frame at each animation frame.
+function fixTiming() {
+  const nes = browser.nes, ctx = browser._speakers && browser._speakers.audioCtx;
+  if (ctx && ctx.sampleRate && nes.opts.sampleRate !== ctx.sampleRate) {
+    nes.opts.sampleRate = ctx.sampleRate; // also read again at a reset
+    nes.papu.sampleRate = ctx.sampleRate;
+    nes.papu.setFrameRate(60);
+  }
+  const timer = browser._frameTimer, screen = browser._screen;
+  if (!timer || !screen || fixTiming.drawing) return;
+  fixTiming.drawing = true;
+  const draw = () => { requestAnimationFrame(draw); if (timer.running) screen.writeBuffer(); };
+  requestAnimationFrame(draw);
+}
+
+// Touch controls: shown on a touch screen, and after the first touch.
+const coarse = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const showTouch = () => { if (!document.body.classList.contains("touch")) { document.body.classList.add("touch"); browser.fitInParent(); } };
+if (coarse) showTouch();
+addEventListener("touchstart", showTouch, { passive: true });
+
+const held = new Map(); // pointer id -> list of button names that it holds
+const press = (name, down) => (down ? browser.nes.buttonDown : browser.nes.buttonUp).call(browser.nes, 1, C["BUTTON_" + name]);
+function dirsAt(x, y) {
+  const r = dpad.getBoundingClientRect();
+  const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+  if (Math.hypot(dx, dy) < r.width * 0.12) return [];
+  const out = [], a = Math.atan2(dy, dx) * 180 / Math.PI; // 0: right, 90: down
+  if (a > -67.5 && a < 67.5) out.push("RIGHT");
+  if (a > 112.5 || a < -112.5) out.push("LEFT");
+  if (a > 22.5 && a < 157.5) out.push("DOWN");
+  if (a < -22.5 && a > -157.5) out.push("UP");
+  return out;
+}
+function buttonsAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return [];
+  if (el.closest("#dpad")) return dirsAt(x, y);
+  const b = el.closest("[data-btn]");
+  return b ? [b.dataset.btn] : [];
+}
+function setHeld(id, names) {
+  const old = held.get(id) || [];
+  for (const n of old) if (!names.includes(n)) press(n, false);
+  for (const n of names) if (!old.includes(n)) press(n, true);
+  if (names.length) held.set(id, names); else held.delete(id);
+  const all = new Set([...held.values()].flat());
+  dpad.className = ["UP", "DOWN", "LEFT", "RIGHT"].filter((d) => all.has(d)).map((d) => d[0].toLowerCase()).join(" ");
+  for (const el of document.querySelectorAll("[data-btn]")) el.classList.toggle("on", all.has(el.dataset.btn));
+}
+const dpad = document.getElementById("dpad");
+const pad = document.getElementById("pad");
+// A finger can slide from one button to the next (from B to A, around the d-pad).
+pad.addEventListener("pointerdown", (e) => { e.preventDefault(); pad.setPointerCapture && pad.setPointerCapture(e.pointerId); setHeld(e.pointerId, buttonsAt(e.clientX, e.clientY)); });
+pad.addEventListener("pointermove", (e) => { if (held.has(e.pointerId) || e.buttons) setHeld(e.pointerId, buttonsAt(e.clientX, e.clientY)); });
+for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(end, (e) => setHeld(e.pointerId, []));
+pad.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("blur", () => { for (const id of [...held.keys()]) setHeld(id, []); });
+addEventListener("resize", () => browser.fitInParent());
+</script>
+</body>
+</html>
