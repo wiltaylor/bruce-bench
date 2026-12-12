@@ -6,7 +6,7 @@
   {
    "title": "The Bruce brothers",
    "prompt": "Build an NES game: a ROM file in the iNES format that runs on a real NES and in common emulators.\n\nThe game is an original side-scrolling platformer about the Bruce brothers, two Australian electricians. Give it an Australian theme: settings like the outback, the beach and the city, and local animals as enemies. The player runs, jumps, stomps enemies, collects items and reaches the end of a level. Make the characters, levels, art, music and names your own: do not copy or recreate an existing game.\n\nControls are those of a standard NES controller: the d-pad, A, B, Start and Select.\n\nWhat must be there at the end:\n- The ROM at ./rom/bruce.nes (iNES header, a common mapper such as NROM, UxROM, MMC1 or MMC3).\n- Its source code in ./src, and a script ./build.sh that builds ./rom/bruce.nes from it on your machine.\n\nTools: the assembler and compiler cc65 (ca65, ld65, cc65) is not installed. Build it from source in your folder (for example git clone https://github.com/cc65/cc65 and make), or use another tool that you fetch the same way. Keep the tools out of ./rom and ./src. To test the ROM without a screen you can run it in a JavaScript NES emulator in Node (for example the npm package jsnes), press buttons in code and look at the frames.\n\nDo not write a web page or an emulator for the game: the operator plays the ROM in an emulator that the factory provides, on a desktop (keyboard or gamepad) and on a phone (touch buttons).",
-   "ranked": 7,
+   "ranked": 8,
    "games": [
     {
      "id": 36,
@@ -99,6 +99,24 @@
      "thumb": "thumbs/40.jpg"
     },
     {
+     "id": 41,
+     "path": "games/41/index.html",
+     "model": "grok-4.7",
+     "harness": "grok",
+     "run": 23,
+     "date": "2026-12-12",
+     "status": "done",
+     "seconds": 5252.1,
+     "tokens_in": null,
+     "tokens_out": null,
+     "place": 6,
+     "broken": false,
+     "likes": 1,
+     "dislikes": 0,
+     "bytes": 211019,
+     "thumb": "thumbs/41.jpg"
+    },
+    {
      "id": 37,
      "path": "games/37/index.html",
      "model": "claude-haiku-5-5",
@@ -109,7 +127,7 @@
      "seconds": 1910.5,
      "tokens_in": 35630985,
      "tokens_out": 323969,
-     "place": 6,
+     "place": 7,
      "broken": true,
      "likes": 0,
      "dislikes": 1,
@@ -127,7 +145,7 @@
      "seconds": 1767.8,
      "tokens_in": null,
      "tokens_out": null,
-     "place": 7,
+     "place": 8,
      "broken": true,
      "likes": 0,
      "dislikes": 1,
