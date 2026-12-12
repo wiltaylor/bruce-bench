@@ -25,6 +25,8 @@
   .shot { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; cursor: pointer; display: block; }
   .card h3 { margin: 0; font-size: 18px; word-break: break-word; }
   .place { display: inline-block; min-width: 30px; text-align: center; background: var(--accent); color: #08110b; border-radius: 6px; padding: 0 6px; font-weight: 700; margin-right: 6px; }
+  .card.broken { opacity: .6; }
+  .broken-tag { display: inline-block; background: #b3261e; color: #fff; border-radius: 6px; padding: 0 6px; font-size: 14px; font-weight: 700; margin-left: 6px; vertical-align: middle; }
   .facts { color: var(--dim); font-size: 14px; }
   .note { font-size: 14px; border-left: 3px solid var(--line); padding-left: 8px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
@@ -72,8 +74,9 @@ $("again").onclick = () => { const src = $("tab").getAttribute("href"); $("frame
 
 function card(game) {
   const facts = [game.harness, game.date, time(game.seconds) && `built in ${time(game.seconds)}`, count((game.tokens_in ?? 0) + (game.tokens_out ?? 0)) && game.tokens_in != null && `${count(game.tokens_in + (game.tokens_out ?? 0))} tokens`].filter(Boolean).join(" · ");
-  const title = el("h3", {}, ...(game.place != null ? [el("span", { className: "place", textContent: `#${game.place}`, title: "The place in the ranking" })] : []), game.model);
-  const node = el("div", { className: "card" });
+  const title = el("h3", {}, ...(game.place != null ? [el("span", { className: "place", textContent: `#${game.place}`, title: "The place in the ranking" })] : []), game.model,
+    ...(game.broken ? [el("span", { className: "broken-tag", textContent: "broken", title: "Marked as broken: it sits below each result that is not broken" })] : []));
+  const node = el("div", { className: game.broken ? "card broken" : "card" });
   if (game.thumb) {
     const shot = el("img", { className: "shot", src: game.thumb, alt: `A picture of the game by ${game.model}`, loading: "lazy" });
     shot.onclick = () => play(game);
@@ -102,7 +105,7 @@ function show(data) {
     const grid = el("div", { className: "grid" });
     const draw = () => {
       const games = [...task.games];
-      const by = { rank: (a, b) => (a.place ?? 1e9) - (b.place ?? 1e9) || b.run - a.run || a.id - b.id, model: (a, b) => a.model.localeCompare(b.model) || b.run - a.run, new: (a, b) => b.run - a.run || a.id - b.id, fast: (a, b) => (a.seconds ?? 1e9) - (b.seconds ?? 1e9) }[order.value];
+      const by = { rank: (a, b) => !!a.broken - !!b.broken || (a.place ?? 1e9) - (b.place ?? 1e9) || b.run - a.run || a.id - b.id, model: (a, b) => a.model.localeCompare(b.model) || b.run - a.run, new: (a, b) => b.run - a.run || a.id - b.id, fast: (a, b) => (a.seconds ?? 1e9) - (b.seconds ?? 1e9) }[order.value];
       grid.replaceChildren(...games.sort(by).map(card));
     };
     order.onchange = draw;
