@@ -78,9 +78,30 @@ fetch(ROM).then((r) => {
   const bytes = new Uint8Array(data);
   if (bytes.length < 16 || bytes[0] !== 0x4e || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1a) throw new Error(`${ROM} is not an iNES file`);
   browser.loadROM(bytes);
+  fixTiming();
   window.player.loaded = true;
   say("");
 }).catch((e) => { say("The ROM could not be loaded: " + e.message); console.error(e); });
+
+// Two faults of jsnes.Browser (3.1.0) when sound plays (https, after the first key or touch):
+// 1. The NES makes samples at the rate of the audio device when the page starts (44.1 kHz, as there is no device yet),
+//    but most devices play 48 kHz. The sound buffer runs dry, and each time the emulator makes extra frames.
+// 2. Each extra frame moves the clock of the frame timer forward, so it runs ahead of real time, and the timer stops
+//    drawing: the game and its sound go on behind a picture that does not change.
+// So: make the samples at the rate of the device, and draw the newest frame at each animation frame.
+function fixTiming() {
+  const nes = browser.nes, ctx = browser._speakers && browser._speakers.audioCtx;
+  if (ctx && ctx.sampleRate && nes.opts.sampleRate !== ctx.sampleRate) {
+    nes.opts.sampleRate = ctx.sampleRate; // also read again at a reset
+    nes.papu.sampleRate = ctx.sampleRate;
+    nes.papu.setFrameRate(60);
+  }
+  const timer = browser._frameTimer, screen = browser._screen;
+  if (!timer || !screen || fixTiming.drawing) return;
+  fixTiming.drawing = true;
+  const draw = () => { requestAnimationFrame(draw); if (timer.running) screen.writeBuffer(); };
+  requestAnimationFrame(draw);
+}
 
 // Touch controls: shown on a touch screen, and after the first touch.
 const coarse = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
